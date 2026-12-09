@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# SessionStart hook: stdout is added to the agent's context.
+# Set ZAP_DAST_DISABLE=1 to silence it.
+[ "${ZAP_DAST_DISABLE:-0}" = "1" ] && exit 0
+ROOT="${CLAUDE_PLUGIN_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
+STATE_DIR="${ZAP_DAST_STATE:-$HOME/.claude/zap-dast}"
+REPO="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+if [ -e "$STATE_DIR/disabled" ] || [ -e "$REPO/.zap-dast-disabled" ]; then
+  echo "ZAP DAST auto-scan is DISABLED (/zap-dast enable to turn it back on). Do not scan unless the user explicitly asks."
+  exit 0
+fi
+
+cat <<EOT
+ZAP DAST is enabled for this project (plugin: zap-dast). Plugin root: $ROOT
+Scripts (call by absolute path): bash "$ROOT/scripts/run-scan.sh" ; python3 "$ROOT/scripts/parse-report.py"
+EOT
+cat <<'EOT'
+After a meaningful code change (new/changed routes, handlers, auth, input handling,
+dependencies, templates, config that affects the running app), run the zap-dast skill
+to scan the running app with OWASP ZAP, fix all High and Medium findings, and rescan.
+Do NOT scan after docs-only changes, comment/format-only changes, or pure config edits
+that do not alter the app. If the user says to skip scanning, do not scan.
+Safety: only scan localhost, hosts listed in zap-scope.allow, or a host the user names in
+chat. Never put real credentials in zap.yaml (use ${ENV_VAR}). Never prompt in headless
+mode; record assumptions as comments in zap.yaml.
+EOT
+exit 0

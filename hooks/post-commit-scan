@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""PostToolUse(Bash) hook: after a successful `git commit`, ask the agent to run a ZAP scan.
+
+Reads the hook JSON from stdin. Never blocks (always exits 0). Emits
+hookSpecificOutput.additionalContext only when a scan is warranted.
+Set ZAP_DAST_DISABLE=1 to silence.
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+DOC_SUFFIXES = (".md", ".mdx", ".rst", ".adoc")   # not .txt: requirements.txt is a dependency change
+DOC_NAMES = {"license", "licence", "notice", "authors", "changelog", ".gitignore",
+             "zap.yaml", "zap-scope.allow"}
+DOC_PREFIXES = ("docs/", "doc/", "zap-out/")
+
+COMMIT_RE = re.compile(r"(?:^|[;&|(]\s*|\s)git\b(?:\s+(?:-C\s+\S+|-c\s+\S+|--[\w-]+(?:=\S+)?))*\s+commit\b")
+SUCCESS_RE = re.compile(r"\[[^\]\n]+ [0-9a-f]{7,40}\]")
+
+
+def emit(msg):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                             "additionalContext": msg}}))
+
+
+def response_text(resp):
+    """Return (text, failed) from a tool_response of unknown shape."""
+    if isinstance(resp, str):
+        return resp, False
+    if isinstance(resp, dict):
+        text = "\n".join(str(resp.get(k, "")) for k in ("stdout", "stderr", "output", "content"))
+        failed = bool(resp.get("interrupted")) or any(
+            resp.get(k) not in (None, 0, "0") for k in ("exitCode", "exit_code", "returncode"))
+        return text, failed
+    return str(resp), False
+
+
+def is_docs_only(files):
+    if not files:
+        return True
+    for f in files:
+        low = f.lower()
+        base = os.path.basename(low)
+        if low.endswith(DOC_SUFFIXES) or base in DOC_NAMES or low.startswith(DOC_PREFIXES):
+            continue
+        return False
+    return True
+
+
+def disabled(cwd):
+    state = os.environ.get("ZAP_DAST_STATE") or os.path.expanduser("~/.claude/zap-dast")
+    if os.path.exists(os.path.join(state, "disabled")):
+        return True
+    try:
+        top = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception:
+        return False
+    return bool(top) and os.path.exists(os.path.join(top, ".zap-dast-disabled"))
+
+
+def main():
+    if os.environ.get("ZAP_DAST_DISABLE") == "1":
+        return
+    try:
+        data = json.load(sys.stdin)
+    except Exception:
+        return
+    if data.get("tool_name") != "Bash":
+        return
+    tool_input = data.get("tool_input") or {}
+    command = tool_input.get("command") or ""
+    if not COMMIT_RE.search(command) or "--dry-run" in command:
+        return
+    text, failed = response_text(data.get("tool_response"))
+    if failed:
+        return
+    quiet = not SUCCESS_RE.search(text)   # `git commit -q` prints nothing; verified below
+
+    cwd = data.get("cwd") or os.getcwd()
+    m = re.search(r"git\s+-C\s+(\S+)", command)
+    if m:
+        p = m.group(1).strip("'\"")
+        cwd = p if os.path.isabs(p) else os.path.join(cwd, p)
+
+    def git(*args):
+        return subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True,
+                              timeout=10).stdout.strip()
+    try:
+        sha = git("rev-parse", "--short", "HEAD")
+        files = [f for f in git("show", "--name-only", "--pretty=format:", "HEAD").splitlines() if f]
+    except Exception:
+        return
+    if not sha or is_docs_only(files):
+        return
+    if quiet:
+        try:
+            age = time.time() - int(git("log", "-1", "--format=%ct"))
+        except Exception:
+            return
+        if age > 90 or any(w in text.lower() for w in ("error", "fatal", "nothing to commit")):
+            return
+
+    if disabled(cwd):
+        return
+
+    root = os.environ.get("CLAUDE_PLUGIN_ROOT") or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    emit(f"ZAP | commit {sha} landed ({len(files)} file(s) changed). Run the zap-dast skill now to "
+         f"scan the running app (bash {root}/scripts/run-scan.sh --sha {sha}), fix all High/Medium "
+         f"findings, and rescan. Skip only if the user said not to scan, or the change cannot affect the running app.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception:
+        pass
+    sys.exit(0)

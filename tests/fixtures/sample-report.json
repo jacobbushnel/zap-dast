@@ -1,0 +1,62 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.16.0",
+  "@generated": "Tue, 8 Dec 2026 10:00:00",
+  "created": "2026-12-08T10:00:00.000Z",
+  "site": [
+    {
+      "@name": "http://host.docker.internal:3000",
+      "@host": "host.docker.internal",
+      "@port": "3000",
+      "@ssl": "false",
+      "alerts": [
+        {
+          "pluginid": "40018", "alertRef": "40018", "alert": "SQL Injection", "name": "SQL Injection",
+          "riskcode": "3", "confidence": "2", "riskdesc": "High (Medium)",
+          "desc": "<p>SQL injection may be possible.</p>",
+          "instances": [
+            {"uri": "http://host.docker.internal:3000/rest/products/search", "method": "GET", "param": "q", "attack": "' OR 1=1--", "evidence": "SQLITE_ERROR"},
+            {"uri": "http://host.docker.internal:3000/rest/user/login", "method": "POST", "param": "email", "attack": "' OR 1=1--", "evidence": ""}
+          ],
+          "count": "2", "solution": "<p>Use parameterised queries.</p>", "cweid": "89", "wascid": "19", "sourceid": "1"
+        },
+        {
+          "pluginid": "10038", "alertRef": "10038-1", "alert": "Content Security Policy (CSP) Header Not Set",
+          "name": "Content Security Policy (CSP) Header Not Set", "riskcode": "2", "confidence": "3",
+          "riskdesc": "Medium (High)", "desc": "<p>CSP is not set.</p>",
+          "instances": [
+            {"uri": "http://host.docker.internal:3000/", "method": "GET"},
+            {"uri": "http://host.docker.internal:3000/robots.txt", "method": "GET"},
+            {"uri": "http://host.docker.internal:3000/ftp", "method": "GET"},
+            {"uri": "http://host.docker.internal:3000/sitemap.xml", "method": "GET"}
+          ],
+          "count": "4", "solution": "<p>Set the Content-Security-Policy header.</p>", "cweid": "693", "wascid": "15"
+        },
+        {
+          "pluginid": "10020", "alertRef": "10020-1", "alert": "Missing Anti-clickjacking Header",
+          "name": "Missing Anti-clickjacking Header", "riskcode": "2", "confidence": "2",
+          "instances": [{"uri": "http://host.docker.internal:3000/", "method": "GET", "param": "x-frame-options"}],
+          "count": "1", "solution": "<p>Use X-Frame-Options or frame-ancestors.</p>", "cweid": "1021", "wascid": "15"
+        },
+        {
+          "pluginid": "10054", "alertRef": "10054-1", "alert": "Cookie without SameSite Attribute",
+          "name": "Cookie without SameSite Attribute", "riskcode": "1", "confidence": "2",
+          "instances": [{"uri": "http://host.docker.internal:3000/rest/user/whoami", "method": "GET", "param": "language"}],
+          "count": "1", "solution": "<p>Set SameSite.</p>", "cweid": "1275", "wascid": "13"
+        },
+        {
+          "pluginid": "10109", "alertRef": "10109", "alert": "Modern Web Application", "name": "Modern Web Application",
+          "riskcode": "0", "confidence": "2",
+          "instances": [{"uri": "http://host.docker.internal:3000/", "method": "GET"}],
+          "count": "1", "solution": "<p>This is an informational alert.</p>", "cweid": "-1", "wascid": "-1"
+        },
+        {
+          "pluginid": "10096", "alertRef": "10096", "alert": "Timestamp Disclosure", "name": "Timestamp Disclosure",
+          "riskcode": "1", "confidence": "0",
+          "instances": [{"uri": "http://host.docker.internal:3000/main.js", "method": "GET"}],
+          "count": "1", "solution": "<p>Ignore.</p>", "cweid": "200", "wascid": "13"
+        }
+      ]
+    }
+  ]
+}
