@@ -1,6 +1,6 @@
 {
   "name": "zap-dast",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Autonomous DAST loop using the OWASP ZAP Automation Framework in Docker: discover, plan, scan, quality-gate, fix, rescan.",
   "license": "MIT",
   "keywords": [
@@ -13,5 +13,11 @@
     "name": "jacobbushnel"
   },
   "homepage": "https://github.com/jacobbushnel/zap-dast",
-  "repository": "https://github.com/jacobbushnel/zap-dast"
+  "repository": "https://github.com/jacobbushnel/zap-dast",
+  "icon": "assets/icon.png",
+  "network": {
+    "hosts": [
+      "ghcr.io"
+    ]
+  }
 }

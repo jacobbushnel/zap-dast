@@ -9,5 +9,6 @@
       "source": "./",
       "description": "Autonomous OWASP ZAP DAST loop for Claude Code: scan a running app in Docker, fix High/Medium findings, rescan. Auto-runs after commits; /zap-dast disable to turn off."
     }
-  ]
+  ],
+  "description": "OWASP ZAP DAST loop for Claude Code."
 }

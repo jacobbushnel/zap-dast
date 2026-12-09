@@ -83,6 +83,20 @@ Environment override: `ZAP_DAST_DISABLE=1`.
   started only if nothing answers, waited for (`--start-wait`, default 90 s), and its whole process group is
   stopped when the scan ends, so each rescan runs fresh code. An app that is already running is never touched.
 
+## What this plugin runs, reaches and writes (full disclosure)
+- **Runs:** `docker` (pull and run `ghcr.io/zaproxy/zaproxy:stable`), `curl` (reachability check of your target),
+  `python3` (report parsing, scope check, hooks), `git` (read-only: HEAD SHA, changed files).
+- **Network:** the only host the plugin itself contacts is `ghcr.io` (image pull). ZAP, inside the container, sends
+  traffic only to targets that pass the scope check (localhost, `host.docker.internal`, hosts you list in
+  `zap-scope.allow`, or a host you name in chat). Nothing is sent to the author or any third party.
+- **Writes:** `zap.yaml`, `zap-out/` (reports), `.zap-dast-disabled` (per-repo switch) in your repo;
+  `~/.claude/zap-dast/` (global switch and a marker file) in your home folder.
+- **Launches and stops (macOS):** Docker Desktop, only if it was not running; it is quit again at session end only
+  if the plugin launched it and no other containers run. With `--start-cmd` it starts your app and stops it after.
+  The start command is passed explicitly by Claude, never read silently from a repo file.
+- **Does not:** change Claude Code permission settings, read credentials from your environment except the
+  `${VARS}` your own `zap.yaml` names, or run anything on a schedule.
+
 ## Safety
 Active scans attack the target. `run-scan.sh` refuses any host not allowed above (exit 4), refuses
 `openapi` jobs without `targetUrl`, and fails lint (exit 5) on literal credentials or `alertFilter`
