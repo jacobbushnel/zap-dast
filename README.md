@@ -86,7 +86,7 @@ Environment override: `ZAP_DAST_DISABLE=1`.
 ## What this plugin runs, reaches and writes (full disclosure)
 - **Runs:** `docker` (pull and run `ghcr.io/zaproxy/zaproxy:stable`), `curl` (reachability check of your target),
   `python3` (report parsing, scope check, hooks), `git` (read-only: HEAD SHA, changed files).
-- **Network:** the only host the plugin itself contacts is `ghcr.io` (image pull). ZAP, inside the container, sends
+- **Network:** the only host the plugin itself contacts is `ghcr.io` (image pull; no `network.hosts` field is declared because the directory does not accept it). ZAP, inside the container, sends
   traffic only to targets that pass the scope check (localhost, `host.docker.internal`, hosts you list in
   `zap-scope.allow`, or a host you name in chat). Nothing is sent to the author or any third party.
 - **Writes:** `zap.yaml`, `zap-out/` (reports), `.zap-dast-disabled` (per-repo switch) in your repo;
